@@ -1,5 +1,5 @@
 -- DripX+ Supabase Database Schema
--- Place de marché locale de vêtements pour hommes à Kayes, Mali
+-- Place de marché nationale de vêtements pour hommes au Mali
 
 -- 1. Create Enums
 DO $$ BEGIN
@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS public.vendors (
     slug TEXT UNIQUE,
     phone TEXT NOT NULL,
     whatsapp_number TEXT NOT NULL,
+    city TEXT DEFAULT 'Bamako' NOT NULL,
     address TEXT NOT NULL,
     description_fr TEXT,
     description_en TEXT,
@@ -110,6 +111,8 @@ CREATE TABLE IF NOT EXISTS public.orders (
     delivery_address TEXT,
     note TEXT,
     status order_status DEFAULT 'new'::order_status NOT NULL,
+    payment_status TEXT DEFAULT 'pending' NOT NULL,
+    saspay_tx_id TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );

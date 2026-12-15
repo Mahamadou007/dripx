@@ -91,7 +91,7 @@ export default function AuthModal({ onClose, defaultMode = 'signin', onSuccess, 
           <X size={18} />
         </button>
 
-        <p className="eyebrow">DRIPX+ · KAYES</p>
+        <p className="eyebrow">DRIPX+ · MALI</p>
         <h2>
           {mode === 'signin'
             ? isFr ? 'Bienvenue.' : 'Welcome back.'
@@ -110,8 +110,8 @@ export default function AuthModal({ onClose, defaultMode = 'signin', onSuccess, 
                 ? 'Connectez-vous pour suivre vos demandes et accéder à votre espace.'
                 : 'Sign in to track your order requests and access your space.'
               : isFr
-                ? 'Rejoignez la place de marché locale des créateurs et acheteurs de Kayes.'
-                : 'Join the local marketplace for menswear creators and buyers in Kayes.'}
+                ? 'Rejoignez la place de marché des créateurs et acheteurs partout au Mali.'
+                : 'Join the marketplace for menswear creators and buyers across Mali.'}
           </p>
         )}
 

@@ -12,7 +12,9 @@ import {
   ShieldCheck,
   Store,
   SlidersHorizontal,
-  Package
+  Package,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { useAuth } from './auth';
 import AuthModal from './AuthModal';
@@ -22,7 +24,7 @@ import AddProductModal from './AddProductModal';
 const navClass = ({ isActive }) => (isActive ? 'is-active' : '');
 
 export function Layout() {
-  const { user, profile, loading, signOut, locale, toggleLocale } = useAuth();
+  const { user, profile, loading, signOut, locale, toggleLocale, theme, toggleTheme } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -133,6 +135,16 @@ export function Layout() {
 
           <button
             type="button"
+            className="mobile-header-icon-btn"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? (isFr ? 'Passer en mode clair' : 'Switch to light mode') : (isFr ? 'Passer en mode sombre' : 'Switch to dark mode')}
+            title={theme === 'dark' ? (isFr ? 'Mode clair' : 'Light mode') : (isFr ? 'Mode sombre' : 'Dark mode')}
+          >
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+
+          <button
+            type="button"
             className="mobile-lang-pill"
             onClick={toggleLocale}
             aria-label="Changer de langue"
@@ -179,6 +191,17 @@ export function Layout() {
         </nav>
 
         <div className="header-actions">
+          {/* Theme Toggle */}
+          <button
+            className="theme-toggle-btn"
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? (isFr ? 'Passer en mode clair' : 'Switch to light mode') : (isFr ? 'Passer en mode sombre' : 'Switch to dark mode')}
+            title={theme === 'dark' ? (isFr ? 'Mode clair' : 'Light mode') : (isFr ? 'Mode sombre' : 'Dark mode')}
+          >
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+
           {/* Language Toggle */}
           <button
             className="lang"
@@ -277,8 +300,8 @@ export function Layout() {
         </Link>
         <p>
           {isFr
-            ? 'Kayes, Mali · Confection masculine locale, contact direct et livraison avec l’artisan.'
-            : 'Kayes, Mali · Local menswear craft, direct contact and delivery with the artisan.'}
+            ? 'Mali · Confection masculine locale, contact direct et livraison dans tout le Mali.'
+            : 'Mali · Local menswear craft, direct contact and delivery across Mali.'}
         </p>
         <div>
           <a href="#top">Instagram</a>

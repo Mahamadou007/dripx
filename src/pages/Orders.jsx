@@ -1,12 +1,15 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Link } from 'react-router-dom';
-import { ShoppingBag, ArrowUpRight, MessageCircle, MapPin, Clock, Loader2, UserRound, ArrowRight, Store, CheckCircle, Package, Trash2 } from 'lucide-react';
-import { getUserOrders, getVendorOrders, getVendorByOwner, formatXOF, buildWhatsAppLink, subscribeToOrders, supabase } from '../supabase';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ShoppingBag, ArrowUpRight, MessageCircle, MapPin, Clock, Loader2, UserRound, ArrowRight, Store, CheckCircle, Package, Trash2, Smartphone } from 'lucide-react';
+import { getUserOrders, getVendorOrders, getVendorByOwner, formatXOF, buildWhatsAppLink, createSasPayPayment, subscribeToOrders, supabase } from '../supabase';
 import { useAuth } from '../auth';
+import { useToast } from '../ToastContext';
 import AuthModal from '../AuthModal';
 
 export default function Orders() {
   const { user, profile, locale } = useAuth();
+  const { success: showSuccessToast, error: showErrorToast, info: showInfoToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isFr = locale === 'fr';
 
   const isVendor = profile?.role === 'vendor' || profile?.role === 'admin';
@@ -14,6 +17,7 @@ export default function Orders() {
   const [buyerOrders, setBuyerOrders] = useState([]);
   const [vendorOrders, setVendorOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [payingOrderId, setPayingOrderId] = useState(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const fetchOrders = useCallback(async (showLoading = true) => {
@@ -66,6 +70,56 @@ export default function Orders() {
       unsubscribe();
     };
   }, [fetchOrders]);
+
+  useEffect(() => {
+    if (searchParams.get('payment') === 'callback') {
+      showInfoToast(
+        isFr
+          ? 'Vérification de votre paiement Mobile Money en cours…'
+          : 'Verifying your Mobile Money payment…'
+      );
+      fetchOrders(false);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('payment');
+      nextParams.delete('orderId');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams, fetchOrders, showInfoToast, isFr]);
+
+  const handleSasPayCheckout = async (orderItem, title, price, customerName) => {
+    const orderId = orderItem?.id;
+    if (!orderId) return;
+    setPayingOrderId(orderId);
+    try {
+      const returnUrl = `${window.location.origin}/orders?payment=callback&orderId=${encodeURIComponent(orderId)}`;
+      const { data, error } = await createSasPayPayment({
+        orderId,
+        amount: price,
+        customerPhone: orderItem.buyer_phone || profile?.phone || user?.user_metadata?.phone || '',
+        customerName: customerName || profile?.full_name || 'Client DripX+',
+        customerEmail: user?.email || undefined,
+        returnUrl,
+        description: `Commande DripX+ #${orderItem.order_number || orderId} · ${title}`
+      });
+
+      if (error || !data?.checkoutUrl) {
+        showErrorToast(
+          error?.message ||
+            (isFr
+              ? 'Impossible de démarrer le paiement SasPay pour le moment.'
+              : 'Unable to initialize SasPay payment right now.')
+        );
+        return;
+      }
+
+      showSuccessToast(isFr ? 'Redirection vers SasPay Mobile Money…' : 'Redirecting to SasPay Mobile Money…');
+      window.location.href = data.checkoutUrl;
+    } catch (err) {
+      showErrorToast(err?.message || (isFr ? 'Erreur de paiement SasPay.' : 'SasPay payment error.'));
+    } finally {
+      setPayingOrderId(null);
+    }
+  };
 
   const handleDeleteOrder = async (orderId) => {
     if (!confirm(isFr ? "Voulez-vous vraiment supprimer cette commande ?" : "Do you really want to delete this order?")) return;
@@ -130,8 +184,8 @@ export default function Orders() {
         </h1>
         <p>
           {isFr
-            ? 'Retrouvez vos articles commandés auprès des tailleurs et créateurs de Kayes en temps réel.'
-            : 'Track your items ordered from verified tailors and artisans in Kayes in real-time.'}
+            ? 'Retrouvez vos articles commandés auprès des tailleurs et créateurs partout au Mali en temps réel.'
+            : 'Track your items ordered from verified tailors and artisans across Mali in real-time.'}
         </p>
 
         {/* Tab Toggle for Vendors / Admins */}
@@ -171,9 +225,10 @@ export default function Orders() {
               const size = item?.size || o.size || 'M';
               const price = o.total_xof || item?.unit_price_xof || o.total || 0;
               const vendorObj = o.vendors || o.vendor;
-              const shopName = vendorObj?.business_name || vendorObj?.store_name || o.vendor_name || 'Atelier Kayes';
+              const shopName = vendorObj?.business_name || vendorObj?.store_name || o.vendor_name || 'Atelier Mali';
               const contactPhone = activeTab === 'vendor' ? (o.buyer?.phone || o.buyer_phone || o.phone) : (vendorObj?.whatsapp || vendorObj?.whatsapp_number || vendorObj?.phone || '22370000000');
               const customerName = o.buyer?.full_name || o.buyer_name || o.buyer || 'Client';
+              const paymentStatus = o.payment_status || 'pending';
 
               const waMsg = isFr
                 ? `Bonjour, je vous contacte au sujet de la commande #${o.order_number || o.id} pour "${title}" (Taille ${size}).`
@@ -183,25 +238,34 @@ export default function Orders() {
               return (
                 <article className="user-order-card" key={o.id || o.order_number}>
                   <div className="user-order-head">
-                    <div>
+                    <div className="user-order-title-group">
                       <p className="eyebrow">{activeTab === 'vendor' ? customerName : shopName}</p>
                       <h3>{title}</h3>
                     </div>
-                    <span className={`status-badge status-${o.status || 'new'}`}>
-                      {o.status === 'new'
-                        ? isFr ? 'Nouveau' : 'New'
-                        : o.status === 'confirmed'
-                        ? isFr ? 'Confirmé' : 'Confirmed'
-                        : o.status === 'preparing'
-                        ? isFr ? 'En préparation' : 'Preparing'
-                        : o.status === 'ready'
-                        ? isFr ? 'Prêt pour retrait' : 'Ready'
-                        : o.status === 'completed'
-                        ? isFr ? 'Terminé' : 'Completed'
-                        : o.status === 'cancelled'
-                        ? isFr ? 'Annulé' : 'Cancelled'
-                        : o.status}
-                    </span>
+                    <div className="user-order-badges">
+                      <span className={`status-badge status-${o.status || 'new'}`}>
+                        {o.status === 'new'
+                          ? isFr ? 'Nouveau' : 'New'
+                          : o.status === 'confirmed'
+                          ? isFr ? 'Confirmé' : 'Confirmed'
+                          : o.status === 'preparing'
+                          ? isFr ? 'En préparation' : 'Preparing'
+                          : o.status === 'ready'
+                          ? isFr ? 'Prêt pour retrait' : 'Ready'
+                          : o.status === 'completed'
+                          ? isFr ? 'Terminé' : 'Completed'
+                          : o.status === 'cancelled'
+                          ? isFr ? 'Annulé' : 'Cancelled'
+                          : o.status}
+                      </span>
+                      <span className={`payment-badge payment-${paymentStatus}`}>
+                        {paymentStatus === 'paid'
+                          ? (isFr ? 'Payé · SasPay' : 'Paid · SasPay')
+                          : paymentStatus === 'failed'
+                          ? (isFr ? 'Paiement échoué' : 'Payment failed')
+                          : (isFr ? 'Paiement en attente' : 'Payment pending')}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="user-order-details">
@@ -238,13 +302,28 @@ export default function Orders() {
                     )}
                   </div>
 
-                  <div className="user-order-actions" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div className="user-order-actions">
+                    {activeTab === 'buyer' && paymentStatus !== 'paid' && o.status !== 'cancelled' && (
+                      <button
+                        type="button"
+                        className="saspay-btn"
+                        disabled={payingOrderId === o.id}
+                        onClick={() => handleSasPayCheckout(o, title, price, customerName)}
+                      >
+                        {payingOrderId === o.id ? (
+                          <Loader2 size={15} className="spin" />
+                        ) : (
+                          <Smartphone size={15} />
+                        )}
+                        {isFr ? 'Payer via Mobile Money (SasPay)' : 'Pay via Mobile Money (SasPay)'}
+                      </button>
+                    )}
+
                     <a
                       className="whatsapp"
                       href={waUrl}
                       target="_blank"
                       rel="noreferrer"
-                      style={{ marginTop: 0, padding: '9px 14px', fontSize: '11px' }}
                     >
                       <MessageCircle size={15} />
                       {activeTab === 'vendor'
@@ -257,22 +336,9 @@ export default function Orders() {
                         type="button"
                         className="delete-order-btn"
                         onClick={() => handleDeleteOrder(o.id)}
-                        style={{
-                          background: '#fee2e2',
-                          color: '#b91c1c',
-                          border: '1px solid #fecaca',
-                          borderRadius: '8px',
-                          padding: '9px 13px',
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                          cursor: 'pointer'
-                        }}
                         title={isFr ? "Supprimer la commande" : "Delete order"}
                       >
-                        <Trash2 size={13} />
+                        <Trash2 size={14} />
                         {isFr ? 'Supprimer la commande' : 'Delete Order'}
                       </button>
                     )}

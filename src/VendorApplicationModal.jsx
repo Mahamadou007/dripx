@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, Store, Phone, MapPin, FileText, CheckCircle, AlertCircle, Loader2, ArrowRight, MessageCircle } from 'lucide-react';
-import { supabase } from './supabase';
+import { supabase, MALIAN_CITIES } from './supabase';
 import { useAuth } from './auth';
 import { useToast } from './ToastContext';
 
@@ -13,6 +13,7 @@ export default function VendorApplicationModal({ user, onClose, onApplied }) {
     business_name: '',
     phone: profile?.phone || user?.user_metadata?.phone || '',
     whatsapp: profile?.phone || user?.user_metadata?.phone || '',
+    city: 'Bamako',
     address: '',
     description_fr: ''
   });
@@ -86,17 +87,34 @@ export default function VendorApplicationModal({ user, onClose, onApplied }) {
           throw checkError;
         }
 
+        const resolvedAddress = form.address.trim()
+          ? `${form.city} · ${form.address.trim()}`
+          : `${form.city}, Mali`;
+
         if (existingVendor?.id) {
-          const { error: vendorUpdateError } = await supabase
+          const updatePayload = {
+            store_name: form.business_name.trim(),
+            business_name: form.business_name.trim(),
+            phone: form.phone.trim(),
+            whatsapp: waNumber,
+            city: form.city,
+            address: resolvedAddress,
+            description_fr: form.description_fr.trim() || null,
+            approval_status: 'pending'
+          };
+          let { error: vendorUpdateError } = await supabase
             .from('vendors')
-            .update({
-              store_name: form.business_name.trim(),
-              business_name: form.business_name.trim(),
-              phone: form.phone.trim(),
-              whatsapp: waNumber,
-              approval_status: 'pending'
-            })
+            .update(updatePayload)
             .eq('id', existingVendor.id);
+
+          if (vendorUpdateError && /city/i.test(vendorUpdateError.message || '')) {
+            const { city: _ignoreCity, ...fallbackPayload } = updatePayload;
+            const retry = await supabase
+              .from('vendors')
+              .update(fallbackPayload)
+              .eq('id', existingVendor.id);
+            vendorUpdateError = retry.error;
+          }
 
           if (vendorUpdateError) {
             console.error('Supabase Query Error (VendorApplication update):', vendorUpdateError);
@@ -104,15 +122,25 @@ export default function VendorApplicationModal({ user, onClose, onApplied }) {
           }
         } else {
           // Pass user.id as owner_id to public.vendors only AFTER confirming public.profiles row exists
-          const { error: vendorError } = await supabase.from('vendors').insert({
+          const insertPayload = {
             owner_id: user.id,
             store_name: form.business_name.trim(),
             business_name: form.business_name.trim(),
             slug: `${slug}-${Date.now().toString().slice(-4)}`,
             phone: form.phone.trim(),
             whatsapp: waNumber,
+            city: form.city,
+            address: resolvedAddress,
+            description_fr: form.description_fr.trim() || null,
             approval_status: 'pending'
-          });
+          };
+          let { error: vendorError } = await supabase.from('vendors').insert(insertPayload);
+
+          if (vendorError && /city/i.test(vendorError.message || '')) {
+            const { city: _ignoreCity, ...fallbackInsert } = insertPayload;
+            const retry = await supabase.from('vendors').insert(fallbackInsert);
+            vendorError = retry.error;
+          }
 
           if (vendorError) {
             console.error('Supabase Query Error (VendorApplication insert):', vendorError);
@@ -192,8 +220,8 @@ export default function VendorApplicationModal({ user, onClose, onApplied }) {
         <h2>{isFr ? 'Ouvrez votre atelier.' : 'Open your workshop.'}</h2>
         <p className="auth-intro">
           {isFr
-            ? 'Remplissez les informations de votre entreprise pour rejoindre les créateurs masculins de Kayes.'
-            : 'Fill in your business details to join the menswear artisans of Kayes.'}
+            ? 'Remplissez les informations de votre entreprise pour rejoindre les créateurs masculins partout au Mali.'
+            : 'Fill in your business details to join menswear artisans across Mali.'}
         </p>
 
         <form onSubmit={submit}>
@@ -232,11 +260,22 @@ export default function VendorApplicationModal({ user, onClose, onApplied }) {
 
           <label>
             <MapPin size={16} />
+            <select name="city" value={form.city} onChange={update} required>
+              {MALIAN_CITIES.map((city) => (
+                <option key={city} value={city}>
+                  {city}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            <MapPin size={16} />
             <input
               name="address"
               value={form.address}
               onChange={update}
-              placeholder={isFr ? 'Quartier ou atelier à Kayes (ex: Kayes N’Di)' : 'Workshop location in Kayes'}
+              placeholder={isFr ? 'Quartier ou atelier (ex: Badalabougou, Bamako)' : 'Workshop neighborhood / address'}
             />
           </label>
 

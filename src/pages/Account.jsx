@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, MapPin, ShieldCheck, MessageCircle, Loader2, Store } from 'lucide-react';
-import { getApprovedVendors, buildWhatsAppLink } from '../supabase';
+import { getApprovedVendors, buildWhatsAppLink, MALIAN_CITIES, resolveVendorCity } from '../supabase';
 import { useAuth } from '../auth';
 
 export default function Vendors() {
@@ -9,6 +9,7 @@ export default function Vendors() {
   const isFr = locale === 'fr';
 
   const [vendors, setVendors] = useState([]);
+  const [selectedCity, setSelectedCity] = useState('Tout');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -37,10 +38,17 @@ export default function Vendors() {
     };
   }, []);
 
+  const filteredVendors = (vendors || []).filter((v) => {
+    if (selectedCity === 'Tout') return true;
+    const cityVal = resolveVendorCity(v, '');
+    const addrVal = String(v.address || '').toLowerCase();
+    return cityVal.toLowerCase() === selectedCity.toLowerCase() || addrVal.includes(selectedCity.toLowerCase());
+  });
+
   return (
     <main className="page">
       <section className="page-title">
-        <p className="eyebrow">DRIPX+ · {isFr ? 'COMMUNAUTÉ KAYES' : 'KAYES COMMUNITY'}</p>
+        <p className="eyebrow">DRIPX+ · {isFr ? 'COMMUNAUTÉ MALI' : 'MALI COMMUNITY'}</p>
         <h1>
           {isFr ? 'LES BONNES' : 'THE VERIFIED'}
           <br />
@@ -48,9 +56,29 @@ export default function Vendors() {
         </h1>
         <p>
           {isFr
-            ? 'Découvrez les ateliers et créateurs masculins approuvés de Kayes. Contactez-les directement pour vos confections.'
-            : 'Discover approved menswear workshops and tailors in Kayes. Contact them directly for custom cuts and orders.'}
+            ? 'Découvrez les ateliers et créateurs masculins approuvés partout au Mali. Contactez-les directement pour vos confections.'
+            : 'Discover approved menswear workshops and tailors across Mali. Contact them directly for custom cuts and orders.'}
         </p>
+
+        <div className="category-pills-scroll" style={{ marginTop: '14px' }}>
+          <button
+            type="button"
+            className={`category-pill ${selectedCity === 'Tout' ? 'is-active' : ''}`}
+            onClick={() => setSelectedCity('Tout')}
+          >
+            {isFr ? 'Tout le Mali' : 'All Mali'}
+          </button>
+          {MALIAN_CITIES.map((city) => (
+            <button
+              key={city}
+              type="button"
+              className={`category-pill ${selectedCity === city ? 'is-active' : ''}`}
+              onClick={() => setSelectedCity(city)}
+            >
+              {city}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="vendors-directory">
@@ -59,15 +87,21 @@ export default function Vendors() {
             <Loader2 className="spin" size={28} />
             <span>{isFr ? 'Chargement des ateliers…' : 'Loading workshops…'}</span>
           </div>
-        ) : (vendors || []).length > 0 ? (
-          (vendors || []).map((v, i) => {
-            const storeName = v.business_name || v.store_name || v.name || 'Atelier Kayes';
+        ) : (filteredVendors || []).length > 0 ? (
+          (filteredVendors || []).map((v, i) => {
+            const storeName = v.business_name || v.store_name || v.name || 'Atelier Mali';
             const desc = isFr ? (v.description_fr || v.description) : (v.description_en || v.description_fr || v.description);
-            const address = v.address || 'Kayes, Mali';
+            const vendorCity = resolveVendorCity(v, '');
+            const rawAddress = v.address || '';
+            const locationDisplay = vendorCity
+              ? (rawAddress && !rawAddress.toLowerCase().includes(vendorCity.toLowerCase())
+                  ? `${vendorCity} · ${rawAddress}`
+                  : (rawAddress || `${vendorCity}, Mali`))
+              : (rawAddress || 'Mali');
             const phone = v.whatsapp || v.whatsapp_number || v.phone || '22370000000';
             const waMsg = isFr
-              ? `Bonjour ${storeName}, je vous contacte depuis la place de marché DripX+ à Kayes.`
-              : `Hello ${storeName}, I am contacting you from the DripX+ marketplace in Kayes.`;
+              ? `Bonjour ${storeName}, je vous contacte depuis la place de marché DripX+ au Mali.`
+              : `Hello ${storeName}, I am contacting you from the DripX+ marketplace in Mali.`;
             const waUrl = buildWhatsAppLink(phone, waMsg);
 
             return (
@@ -80,7 +114,7 @@ export default function Vendors() {
                   <h2>{storeName}</h2>
                   <p>{desc}</p>
                   <p className="store-meta">
-                    <MapPin size={14} /> {address}
+                    <MapPin size={14} /> {locationDisplay}
                   </p>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -110,8 +144,8 @@ export default function Vendors() {
             <h3>{isFr ? 'Aucune boutique disponible' : 'No stores available'}</h3>
             <p>
               {isFr
-                ? 'Aucune boutique approuvée n’est actuellement répertoriée à Kayes.'
-                : 'No approved stores are currently listed in Kayes.'}
+                ? 'Aucune boutique approuvée n’est actuellement répertoriée pour cette zone au Mali.'
+                : 'No approved stores are currently listed for this area in Mali.'}
             </p>
           </div>
         )}

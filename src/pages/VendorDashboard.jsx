@@ -60,7 +60,8 @@ export default function VendorDashboard() {
           store_name: profile?.full_name ? `${profile.full_name.toUpperCase()} ATELIER` : 'MON ATELIER',
           phone: profile?.phone || '',
           whatsapp_number: profile?.phone || '',
-          address: 'Kayes, Mali',
+          city: 'Bamako',
+          address: 'Bamako, Mali',
           approval_status: profile?.role === 'admin' ? 'approved' : 'pending'
         };
       }
@@ -248,11 +249,11 @@ export default function VendorDashboard() {
   return (
     <main className="portal">
       <aside id="profile" className="portal-side">
-        <p className="eyebrow">DRIPX+ · {isFr ? 'VENDEUR KAYES' : 'KAYES VENDOR'}</p>
+        <p className="eyebrow">DRIPX+ · {isFr ? 'VENDEUR MALI' : 'MALI VENDOR'}</p>
         <h2>
           {(currentStoreName || '').split(' ').slice(0, 2).join(' ')}
           <br />
-          <em>{(currentStoreName || '').split(' ').slice(2).join(' ') || 'KAYES'}</em>
+          <em>{(currentStoreName || '').split(' ').slice(2).join(' ') || (vendorData?.city || 'MALI').toUpperCase()}</em>
         </h2>
 
         <nav>
@@ -271,7 +272,7 @@ export default function VendorDashboard() {
           <br />
           <small style={{ color: '#888' }}>
             <MapPin size={11} style={{ display: 'inline', marginRight: '3px' }} />
-            {vendorData?.address || 'Kayes, Mali'}
+            {vendorData?.city ? `${vendorData.city} · ` : ''}{vendorData?.address || 'Partout au Mali'}
           </small>
         </p>
       </aside>
@@ -506,12 +507,12 @@ export default function VendorDashboard() {
                 const itemTitle = firstItem?.product_title_snapshot || firstItem?.product_title || o.product || 'Pièce';
                 const itemSize = firstItem?.size || o.size || 'M';
                 const itemPrice = o.total_xof || firstItem?.unit_price_xof || o.total || 0;
-                const buyerDisplayName = o.buyer?.full_name || o.buyer_name || o.buyer || 'Client Kayes';
+                const buyerDisplayName = o.buyer?.full_name || o.buyer_name || o.buyer || 'Client DripX+';
                 const buyerPhone = o.buyer?.phone || o.buyer_phone || o.phone || '';
 
                 const waReplyMsg = isFr
-                  ? `Bonjour ${buyerDisplayName}, j'ai bien reçu votre demande sur DripX+ pour "${itemTitle}" (Taille ${itemSize}). Convenons de la remise en main propre à Kayes.`
-                  : `Hello ${buyerDisplayName}, I received your DripX+ order request for "${itemTitle}" (Size ${itemSize}). Let's arrange pickup in Kayes.`;
+                  ? `Bonjour ${buyerDisplayName}, j'ai bien reçu votre demande sur DripX+ pour "${itemTitle}" (Taille ${itemSize}). Convenons de la livraison ou remise en main propre.`
+                  : `Hello ${buyerDisplayName}, I received your DripX+ order request for "${itemTitle}" (Size ${itemSize}). Let's arrange delivery or pickup.`;
 
                 const buyerWaUrl = buildWhatsAppLink(buyerPhone, waReplyMsg);
 
@@ -519,19 +520,26 @@ export default function VendorDashboard() {
                   <div className="order-card-detailed" key={o.id}>
                     <div className="order-card-header">
                       <b>{o.order_number || o.id}</b>
-                      <span className={`status-badge status-${o.status || 'new'}`}>
-                        {o.status === 'new'
-                          ? isFr ? 'Nouveau' : 'New'
-                          : o.status === 'confirmed'
-                          ? isFr ? 'Confirmé' : 'Confirmed'
-                          : o.status === 'preparing'
-                          ? isFr ? 'En préparation' : 'Preparing'
-                          : o.status === 'ready'
-                          ? isFr ? 'Prêt pour retrait' : 'Ready'
-                          : o.status === 'completed'
-                          ? isFr ? 'Terminé' : 'Completed'
-                          : o.status}
-                      </span>
+                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        {o.payment_status === 'paid' && (
+                          <span className="payment-badge payment-paid">
+                            {isFr ? 'Payé · SasPay' : 'Paid · SasPay'}
+                          </span>
+                        )}
+                        <span className={`status-badge status-${o.status || 'new'}`}>
+                          {o.status === 'new'
+                            ? isFr ? 'Nouveau' : 'New'
+                            : o.status === 'confirmed'
+                            ? isFr ? 'Confirmé' : 'Confirmed'
+                            : o.status === 'preparing'
+                            ? isFr ? 'En préparation' : 'Preparing'
+                            : o.status === 'ready'
+                            ? isFr ? 'Prêt pour retrait' : 'Ready'
+                            : o.status === 'completed'
+                            ? isFr ? 'Terminé' : 'Completed'
+                            : o.status}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="order-card-body">

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowUpRight, ChevronRight, Check, X, MessageCircle, Heart, Loader2, AlertCircle, ShoppingBag } from 'lucide-react';
-import { formatXOF, buildWhatsAppLink, formatMalianWhatsAppNumber, createOrder, supabase, notifyOrderSubscribers } from './supabase';
+import { ArrowUpRight, ChevronRight, Check, X, MessageCircle, Heart, Loader2, AlertCircle, Smartphone } from 'lucide-react';
+import { formatXOF, buildWhatsAppLink, formatMalianWhatsAppNumber, createOrder, createSasPayPayment, resolveVendorCity, supabase, notifyOrderSubscribers } from './supabase';
 import { useAuth } from './auth';
 import { useToast } from './ToastContext';
 
@@ -11,6 +11,7 @@ export function ProductCard({ p, onView }) {
   const title = isFr ? (p?.title_fr || p?.title) : (p?.title_en || p?.title_fr || p?.title);
   const vendorData = Array.isArray(p?.vendors) ? p.vendors[0] : p?.vendors;
   const storeName = vendorData?.store_name || vendorData?.business_name || p?.vendor?.store_name || p?.vendor?.business_name || p?.vendor_name || p?.shop || 'Boutique';
+  const vendorCity = resolveVendorCity(vendorData || p?.vendor || p, 'Mali');
   const price = p?.price_xof || p?.price;
   const image = p?.image_url || p?.image || p?.cover_url || 'https://via.placeholder.com/300';
   const tag = p?.tag || (p?.stock_status === 'low_stock' ? (isFr ? 'Stock bas' : 'Low stock') : null);
@@ -79,7 +80,10 @@ export function ProductCard({ p, onView }) {
       </div>
 
       <div className="product-card-details">
-        <p className="product-shop-label">{storeName.toUpperCase()} · KAYES</p>
+        <div className="product-vendor-meta">
+          <span className="product-shop-label">{storeName}</span>
+          <span className="product-city-pill">{vendorCity}</span>
+        </div>
         <h3 className="product-title-heading">{title}</h3>
 
         {/* Sizes and Color Palette Dots */}
@@ -141,11 +145,19 @@ export function ProductModal({ product, onClose, onOrderCreated, fetchOrders }) 
       const targetVendorId = product?.vendor_id || inlineVendor?.id || product?.vendor?.id;
       if (targetVendorId && supabase) {
         try {
-          const { data } = await supabase
+          let { data, error: vErr } = await supabase
             .from('vendors')
-            .select('id, store_name, business_name, phone, whatsapp, whatsapp_number')
+            .select('id, store_name, business_name, phone, whatsapp, whatsapp_number, address, city')
             .eq('id', targetVendorId)
             .maybeSingle();
+          if (vErr) {
+            const fallback = await supabase
+              .from('vendors')
+              .select('id, store_name, business_name, phone, whatsapp, whatsapp_number, address')
+              .eq('id', targetVendorId)
+              .maybeSingle();
+            data = fallback.data;
+          }
           if (data) setVendorStore(data);
         } catch (e) {
           console.warn('Vendor fetch error:', e);
@@ -158,6 +170,7 @@ export function ProductModal({ product, onClose, onOrderCreated, fetchOrders }) 
   // Derive storeName and vendorPhone from the best available vendor source
   const resolvedVendor = vendorStore || inlineVendor || product?.vendor;
   const storeName = resolvedVendor?.store_name || resolvedVendor?.business_name || product?.vendor_name || 'Boutique';
+  const resolvedCity = resolveVendorCity(resolvedVendor || product, 'Mali').toUpperCase();
   const rawVendorPhone = resolvedVendor?.whatsapp || resolvedVendor?.phone || resolvedVendor?.whatsapp_number || '';
   const vendorPhone = formatMalianWhatsAppNumber(rawVendorPhone);
 
@@ -166,8 +179,8 @@ export function ProductModal({ product, onClose, onOrderCreated, fetchOrders }) 
   const image = product?.image_url || product?.image || product?.cover_url || 'https://via.placeholder.com/300';
   const availableSizes = product?.sizes && product.sizes.length ? product.sizes : ['S', 'M', 'L', 'XL'];
   const description = isFr 
-    ? (product?.description_fr || 'Article confectionné artisanalement par ce vendeur vérifié à Kayes. Remise en main propre et paiement direct.')
-    : (product?.description_en || product?.description_fr || 'Handcrafted menswear piece by verified seller in Kayes. Offline payment and handoff directly.');
+    ? (product?.description_fr || 'Article confectionné artisanalement par ce vendeur vérifié au Mali. Livraison partout au Mali ou remise en main propre.')
+    : (product?.description_en || product?.description_fr || 'Handcrafted menswear piece by verified seller in Mali. Nationwide delivery or direct handoff.');
 
   const [sent, setSent] = useState(false);
   const [selectedSize, setSelectedSize] = useState(availableSizes[0] || 'Unique');
@@ -178,6 +191,7 @@ export function ProductModal({ product, onClose, onOrderCreated, fetchOrders }) 
     note: ''
   });
   const [busy, setBusy] = useState(false);
+  const [saspayBusy, setSaspayBusy] = useState(false);
   const [error, setError] = useState('');
 
   // WhatsApp URL for post-order success link
@@ -187,8 +201,7 @@ export function ProductModal({ product, onClose, onOrderCreated, fetchOrders }) 
     setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
   };
 
-  const submit = async (e) => {
-    e.preventDefault();
+  const handlePlaceOrder = async (paymentMode = 'whatsapp') => {
     const buyerName = form.buyer.trim();
     const buyerPhone = form.phone.trim();
     const buyerAddress = form.address.trim();
@@ -214,7 +227,11 @@ export function ProductModal({ product, onClose, onOrderCreated, fetchOrders }) 
       return;
     }
 
-    setBusy(true);
+    if (paymentMode === 'saspay') {
+      setSaspayBusy(true);
+    } else {
+      setBusy(true);
+    }
     setError('');
 
     try {
@@ -262,7 +279,6 @@ export function ProductModal({ product, onClose, onOrderCreated, fetchOrders }) 
           console.error("Order Creation Failed:", orderErr);
           alert("Erreur lors de la création de la commande : " + orderErr.message);
           setError(orderErr.message);
-          setBusy(false);
           return;
         }
 
@@ -296,6 +312,39 @@ export function ProductModal({ product, onClose, onOrderCreated, fetchOrders }) 
         createdOrder = res?.data;
       }
 
+      if (onOrderCreated && createdOrder) {
+        onOrderCreated(createdOrder);
+      }
+
+      // Sync buyer and vendor order lists in background
+      if (typeof fetchOrders === 'function') fetchOrders();
+
+      if (paymentMode === 'saspay') {
+        const returnUrl = `${window.location.origin}/orders?payment=callback&orderId=${encodeURIComponent(createdOrder?.id || '')}`;
+        const { data: payData, error: payErr } = await createSasPayPayment({
+          orderId: createdOrder?.id,
+          amount: priceNum,
+          customerPhone: formattedBuyerPhone,
+          customerName: buyerName,
+          customerEmail: user?.email || undefined,
+          returnUrl,
+          description: `${title} (${sizeVal}) · DripX+`
+        });
+
+        if (payErr || !payData?.checkoutUrl) {
+          const payErrMsg = payErr?.message || (isFr
+            ? 'Commande enregistrée, mais le service Mobile Money SasPay est indisponible. Vous pouvez réessayer depuis Mes Commandes ou contacter le vendeur sur WhatsApp.'
+            : 'Order saved, but SasPay Mobile Money is currently unavailable. You can retry from My Orders or contact the seller on WhatsApp.');
+          setError(payErrMsg);
+          showErrorToast(payErrMsg);
+          return;
+        }
+
+        showSuccessToast(isFr ? 'Redirection vers SasPay Mobile Money…' : 'Redirecting to SasPay Mobile Money…');
+        window.location.href = payData.checkoutUrl;
+        return;
+      }
+
       // Automated WhatsApp Redirection
       const message = `Bonjour ${storeName}, je viens de passer la commande suivante sur DripX+ :
 
@@ -313,13 +362,6 @@ Merci de me confirmer la prise en charge !`;
 
       showSuccessToast(isFr ? 'Commande créée avec succès !' : 'Order placed successfully!');
 
-      if (onOrderCreated && createdOrder) {
-        onOrderCreated(createdOrder);
-      }
-
-      // Sync buyer and vendor order lists in background
-      if (typeof fetchOrders === 'function') fetchOrders();
-
       // Close modal and redirect to WhatsApp
       if (typeof onClose === 'function') {
         onClose();
@@ -334,7 +376,13 @@ Merci de me confirmer la prise en charge !`;
       showErrorToast(errMsg);
     } finally {
       setBusy(false);
+      setSaspayBusy(false);
     }
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    await handlePlaceOrder('whatsapp');
   };
 
   return (
@@ -355,7 +403,7 @@ Merci de me confirmer la prise en charge !`;
               }}
             />
             <div className="modal-content">
-              <p className="eyebrow">{storeName.toUpperCase()} · KAYES</p>
+              <p className="eyebrow">{storeName.toUpperCase()} · {resolvedCity}</p>
               <h2>{title}</h2>
               <b className="price">{formatXOF(price)}</b>
               <p>{description}</p>
@@ -395,7 +443,7 @@ Merci de me confirmer la prise en charge !`;
                     name="address"
                     value={form.address}
                     onChange={update}
-                    placeholder={isFr ? 'Quartier / Adresse à Kayes' : 'Neighborhood / Address'}
+                    placeholder={isFr ? 'Ville, Quartier / Adresse de livraison (ex: Bamako, Badalabougou)' : 'City, Neighborhood / Address (e.g. Bamako, Badalabougou)'}
                     required
                   />
                   <textarea
@@ -412,7 +460,7 @@ Merci de me confirmer la prise en charge !`;
                   </p>
                 )}
 
-                <button className="primary full" type="submit" disabled={busy}>
+                <button className="primary full" type="submit" disabled={busy || saspayBusy}>
                   {busy ? (
                     <>
                       <Loader2 size={16} className="spin" />
@@ -422,6 +470,26 @@ Merci de me confirmer la prise en charge !`;
                     <>
                       {isFr ? 'Confirmer la demande' : 'Submit Order Request'}
                       <ChevronRight size={18} />
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  className="saspay-btn full"
+                  style={{ marginTop: '8px' }}
+                  disabled={busy || saspayBusy}
+                  onClick={() => handlePlaceOrder('saspay')}
+                >
+                  {saspayBusy ? (
+                    <>
+                      <Loader2 size={16} className="spin" />
+                      {isFr ? 'Initialisation SasPay…' : 'Starting SasPay…'}
+                    </>
+                  ) : (
+                    <>
+                      <Smartphone size={16} />
+                      {isFr ? 'Payer via Mobile Money (SasPay)' : 'Pay via Mobile Money (SasPay)'}
                     </>
                   )}
                 </button>

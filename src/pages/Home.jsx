@@ -143,17 +143,17 @@ export default function Home() {
       <section className="hero">
         <div className="hero-copy">
           <p className="eyebrow">
-            <span /> KAYES · MALI
+            <span /> PARTOUT AU MALI
           </p>
           <h1>
-            {isFr ? 'LE STYLE DE KAYES.' : 'KAYES MENSWEAR.'}
+            {isFr ? 'LE STYLE DU MALI.' : 'MALIAN MENSWEAR.'}
             <br />
             <em>{isFr ? 'EN MOUVEMENT.' : 'IN MOTION.'}</em>
           </h1>
           <p className="intro">
             {isFr
-              ? 'La place de marché locale où les pièces uniques des tailleurs et créateurs de Kayes rencontrent ceux qui les portent.'
-              : 'The local marketplace connecting authentic menswear tailors and designers in Kayes directly with discerning buyers.'}
+              ? 'La place de marché où les pièces uniques des tailleurs et créateurs du Mali rencontrent ceux qui les portent.'
+              : 'The marketplace connecting authentic menswear tailors and designers across Mali directly with discerning buyers.'}
           </p>
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
             <Link className="primary" to="/shop">
@@ -168,15 +168,15 @@ export default function Home() {
 
         <div className="hero-art">
           <div className="sticker">
-            LOCAL
+            MALI
             <br />
             FIRST <b>✦</b>
           </div>
           <div className="hero-image" />
-          <div className="vertical">MADE FOR KAYES</div>
+          <div className="vertical">MADE IN MALI</div>
           <div className="hero-caption">
             <span>01 / 06</span>
-            <span>{isFr ? 'LE NOUVEAU STANDARD LOCAL' : 'THE LOCAL UNIFORM'}</span>
+            <span>{isFr ? 'LE NOUVEAU STANDARD MALIEN' : 'THE MALIAN UNIFORM'}</span>
           </div>
         </div>
       </section>
@@ -184,7 +184,7 @@ export default function Home() {
       {/* Marquee Banner */}
       <section className="marquee">
         <div>
-          DRIP WITH PURPOSE <b>✦</b> KAYES, MALI <b>✦</b> ARTISANAT MASCULIN <b>✦</b> PAIEMENT & REMISE DIRECTS <b>✦</b> DRIPX+ KAYES <b>✦</b>
+          DRIP WITH PURPOSE <b>✦</b> PARTOUT AU MALI <b>✦</b> ARTISANAT MASCULIN <b>✦</b> LIVRAISON DANS TOUT LE MALI <b>✦</b> DRIPX+ MALI <b>✦</b>
         </div>
       </section>
 
@@ -195,11 +195,11 @@ export default function Home() {
             <Flame size={14} />
             <span>{isFr ? 'EN TENDANCE' : 'IN TENDENCY'}</span>
           </div>
-          <h2>{isFr ? 'Les Nouveautés de Kayes' : 'New Kayes Drops'}</h2>
+          <h2>{isFr ? 'Les Nouveautés au Mali' : 'New Mali Drops'}</h2>
           <p>
             {isFr
-              ? 'Sélection exclusive confectionnée par les meilleurs ateliers de la ville.'
-              : 'Curated menswear pieces tailored by the top workshops in town.'}
+              ? 'Sélection exclusive confectionnée par les meilleurs ateliers à travers le Mali.'
+              : 'Curated menswear pieces tailored by top workshops across Mali.'}
           </p>
           <Link to="/shop" className="featured-link">
             {isFr ? 'Voir la collection' : 'View collection'}
@@ -238,8 +238,8 @@ export default function Home() {
             <h3>{isFr ? 'Aucun article disponible' : 'No items available'}</h3>
             <p>
               {isFr
-                ? 'Les créations publiées par les ateliers de Kayes apparaîtront ici dès leur publication.'
-                : 'Pieces published by Kayes workshops will appear here once added.'}
+                ? 'Les créations publiées par les ateliers du Mali apparaîtront ici dès leur publication.'
+                : 'Pieces published by workshops across Mali will appear here once added.'}
             </p>
             <Link className="primary" to="/shop">
               {isFr ? 'Explorer le catalogue' : 'Browse catalogue'}
@@ -269,9 +269,9 @@ export default function Home() {
         ) : (vendors || []).length > 0 ? (
           <div className="stores-horizontal-carousel">
             {(vendors || []).map((v, i) => {
-              const storeName = v.business_name || v.store_name || v.name || 'Atelier Kayes';
+              const storeName = v.business_name || v.store_name || v.name || 'Atelier Mali';
               const initials = (storeName || 'DX').slice(0, 2).toUpperCase();
-              const location = v.address || 'Kayes, Mali';
+              const location = v.city || v.address || 'Mali';
 
               return (
                 <Link
@@ -315,7 +315,7 @@ export default function Home() {
         <p className="eyebrow">{isFr ? 'SIMPLE · DIRECT · LOCAL' : 'SIMPLE · DIRECT · LOCAL'}</p>
         <div className="steps">
           {[
-            [Search, isFr ? 'Trouvez la pièce' : 'Find your piece', isFr ? 'Explorez les créations des ateliers vérifiés de Kayes.' : 'Browse tailored items from verified stores across Kayes.'],
+            [Search, isFr ? 'Trouvez la pièce' : 'Find your piece', isFr ? 'Explorez les créations des ateliers vérifiés partout au Mali.' : 'Browse tailored items from verified stores across Mali.'],
             [Package, isFr ? 'Envoyez votre demande' : 'Send order request', isFr ? 'Choisissez votre taille et transmettez vos coordonnées en un clic.' : 'Choose your size and submit your contact details directly.'],
             [MessageCircle, isFr ? 'Échangez sur WhatsApp' : 'Connect on WhatsApp', isFr ? 'Organisez le paiement direct et la remise en main propre sans intermédiaire.' : 'Arrange offline payment and handoff directly with the maker.']
           ].map(([Icon, label, body], i) => (

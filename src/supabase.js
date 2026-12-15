@@ -13,6 +13,64 @@ export const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, s
 
 export const supabaseConfigured = Boolean(supabase);
 
+export const MALIAN_CITIES = [
+  'Bamako',
+  'Kayes',
+  'Sikasso',
+  'Ségou',
+  'Mopti',
+  'Koutiala',
+  'Gao'
+];
+
+export function resolveVendorCity(vendorObj, fallback = 'Mali') {
+  if (vendorObj?.city && String(vendorObj.city).trim()) {
+    return String(vendorObj.city).trim();
+  }
+  const addr = String(vendorObj?.address || '').trim();
+  if (addr) {
+    const matched = MALIAN_CITIES.find((c) => addr.toLowerCase().includes(c.toLowerCase()));
+    if (matched) return matched;
+  }
+  return fallback;
+}
+
+export async function createSasPayPayment({
+  orderId,
+  amount,
+  customerPhone,
+  customerName,
+  customerEmail,
+  returnUrl,
+  description
+}) {
+  if (!supabase) {
+    return { data: null, error: new Error('Supabase client is not configured.') };
+  }
+  try {
+    const { data, error } = await supabase.functions.invoke('create-saspay-payment', {
+      body: {
+        orderId,
+        amount,
+        customerPhone,
+        customerName,
+        customerEmail,
+        returnUrl,
+        description
+      }
+    });
+    if (error) {
+      return { data: null, error };
+    }
+    if (data?.error) {
+      return { data: null, error: new Error(data.error) };
+    }
+    return { data, error: null };
+  } catch (err) {
+    return { data: null, error: err };
+  }
+}
+
 // Standard Category Slugs for UI filtering
 export const defaultCategorySlugs = [
   { slug: 'vestes', name_fr: 'Vestes', name_en: 'Jackets' },
@@ -160,7 +218,9 @@ export async function getProducts(options = {}) {
             business_name,
             phone,
             whatsapp,
-            whatsapp_number
+            whatsapp_number,
+            address,
+            city
           )
         `)
         .order('created_at', { ascending: false });
@@ -253,10 +313,18 @@ export async function getProducts(options = {}) {
     if (productsNeedingVendor.length > 0) {
       const uniqueVendorIds = [...new Set(productsNeedingVendor.map(p => p.vendor_id))];
       try {
-        const { data: vendorRows } = await supabase
+        let { data: vendorRows, error: vEnrichErr } = await supabase
           .from('vendors')
-          .select('id, store_name, business_name, phone, whatsapp, whatsapp_number')
+          .select('id, store_name, business_name, phone, whatsapp, whatsapp_number, address, city')
           .in('id', uniqueVendorIds);
+
+        if (vEnrichErr) {
+          const fallbackRes = await supabase
+            .from('vendors')
+            .select('id, store_name, business_name, phone, whatsapp, whatsapp_number, address')
+            .in('id', uniqueVendorIds);
+          vendorRows = fallbackRes.data;
+        }
 
         if (vendorRows && vendorRows.length > 0) {
           const vendorMap = {};
@@ -295,6 +363,8 @@ export async function getProducts(options = {}) {
           (p.description_en || '') + ' ' +
           (p.vendors?.store_name || '') + ' ' +
           (p.vendors?.business_name || '') + ' ' +
+          (p.vendors?.city || '') + ' ' +
+          (p.vendors?.address || '') + ' ' +
           (p.vendor_name || '') + ' ' +
           (p.shop || '')
         ).toLowerCase().includes(q)
@@ -551,11 +621,21 @@ export async function createOrder({ product, size, buyer, phone, address, note, 
 export async function getVendorByOwner(ownerId) {
   if (!supabase || !ownerId) return { data: null, error: null };
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('vendors')
-      .select('id, owner_id, store_name, business_name, phone, whatsapp, approval_status, slug, created_at')
+      .select('id, owner_id, store_name, business_name, phone, whatsapp, address, city, approval_status, slug, created_at')
       .eq('owner_id', ownerId)
       .maybeSingle();
+
+    if (error) {
+      const fallback = await supabase
+        .from('vendors')
+        .select('id, owner_id, store_name, business_name, phone, whatsapp, address, approval_status, slug, created_at')
+        .eq('owner_id', ownerId)
+        .maybeSingle();
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error) {
       console.error('Supabase Query Error (getVendorByOwner):', error);
@@ -572,16 +652,31 @@ export async function getVendorOrders(vendorId) {
     return { data: [], error: null };
   }
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('orders')
       .select(`
         *,
-        vendors ( id, store_name, business_name, phone, whatsapp ),
+        vendors ( id, store_name, business_name, phone, whatsapp, address, city ),
         buyer:profiles!buyer_id ( full_name, phone ),
         items:order_items ( id, product_title_snapshot, unit_price_xof, size, quantity )
       `)
       .eq('vendor_id', vendorId)
       .order('created_at', { ascending: false });
+
+    if (error) {
+      const fallback = await supabase
+        .from('orders')
+        .select(`
+          *,
+          vendors ( id, store_name, business_name, phone, whatsapp ),
+          buyer:profiles!buyer_id ( full_name, phone ),
+          items:order_items ( id, product_title_snapshot, unit_price_xof, size, quantity )
+        `)
+        .eq('vendor_id', vendorId)
+        .order('created_at', { ascending: false });
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error) {
       console.error('Supabase Query Error (getVendorOrders):', error);
@@ -597,15 +692,29 @@ export async function getVendorOrders(vendorId) {
 export async function getUserOrders(userId) {
   if (!supabase || !userId) return { data: [], error: null };
   try {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('orders')
       .select(`
         *,
-        vendors ( id, store_name, business_name, phone, whatsapp ),
+        vendors ( id, store_name, business_name, phone, whatsapp, address, city ),
         items:order_items ( id, product_title_snapshot, unit_price_xof, size, quantity )
       `)
       .eq('buyer_id', userId)
       .order('created_at', { ascending: false });
+
+    if (error) {
+      const fallback = await supabase
+        .from('orders')
+        .select(`
+          *,
+          vendors ( id, store_name, business_name, phone, whatsapp ),
+          items:order_items ( id, product_title_snapshot, unit_price_xof, size, quantity )
+        `)
+        .eq('buyer_id', userId)
+        .order('created_at', { ascending: false });
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error) {
       console.error('Supabase Query Error (getUserOrders):', error);

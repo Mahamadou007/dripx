@@ -211,8 +211,8 @@ export default function AddProductModal({ vendorId, onClose, onProductCreated })
         sizes: payload.sizes,
         vendor: {
           id: vendor.id,
-          store_name: vendor.store_name || vendor.business_name || 'Atelier Kayes',
-          business_name: vendor.business_name || vendor.store_name || 'Atelier Kayes',
+          store_name: vendor.store_name || vendor.business_name || 'Atelier Mali',
+          business_name: vendor.business_name || vendor.store_name || 'Atelier Mali',
           approval_status: vendor.approval_status
         }
       };

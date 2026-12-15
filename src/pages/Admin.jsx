@@ -229,8 +229,8 @@ export default function Admin() {
         </h1>
         <p>
           {isFr
-            ? 'Supervisez la qualité des ateliers, approuvez les nouveaux créateurs et suivez l’activité commerciale de Kayes.'
-            : 'Oversee local workshops, approve new creator applications, and monitor marketplace requests in Kayes.'}
+            ? 'Supervisez la qualité des ateliers, approuvez les nouveaux créateurs et suivez l’activité commerciale partout au Mali.'
+            : 'Oversee workshops, approve new creator applications, and monitor marketplace requests across Mali.'}
         </p>
       </section>
 
@@ -256,8 +256,8 @@ export default function Admin() {
 
           <div className="metric">
             <Users />
-            <b>Kayes</b>
-            <span>{isFr ? 'Pôle régional' : 'Regional hub'}</span>
+            <b>Mali</b>
+            <span>{isFr ? 'Couverture nationale' : 'National hub'}</span>
           </div>
         </div>
 
@@ -287,13 +287,13 @@ export default function Admin() {
             </div>
           ) : (pending || []).length > 0 ? (
             (pending || []).map((v) => {
-              const displayName = v.business_name || v.store_name || 'Atelier Kayes';
+              const displayName = v.business_name || v.store_name || 'Atelier Mali';
               const ownerName = v.profiles?.full_name || v.owner?.full_name || 'Responsable';
               const phoneDisplay = v.phone || v.whatsapp || v.whatsapp_number || '';
               const waTarget = v.whatsapp || v.whatsapp_number || v.phone || '';
               const waMsg = isFr
-                ? `Bonjour, je suis l'administrateur DripX+ à Kayes concernant votre demande pour ${displayName}.`
-                : `Hello, this is the DripX+ administrator in Kayes regarding your application for ${displayName}.`;
+                ? `Bonjour, je suis l'administrateur DripX+ Mali concernant votre demande pour ${displayName}.`
+                : `Hello, this is the DripX+ Mali administrator regarding your application for ${displayName}.`;
               const waUrl = buildWhatsAppLink(waTarget, waMsg);
 
               return (

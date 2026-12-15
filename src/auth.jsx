@@ -65,6 +65,27 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [locale, setLocale] = useState('fr');
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('dripx_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      const isDark = theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      localStorage.setItem('dripx_theme', theme);
+    } catch (e) {
+      console.warn('Theme sync warning:', e);
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   const loadProfile = async (currentUser) => {
     if (!supabase || !currentUser) {
@@ -246,6 +267,9 @@ export function AuthProvider({ children }) {
         locale,
         setLocale,
         toggleLocale,
+        theme,
+        setTheme,
+        toggleTheme,
         signIn,
         signUp,
         signOut,

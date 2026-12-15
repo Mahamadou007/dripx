@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, Loader2, X, ShoppingBag } from 'lucide-react';
-import { getProducts, getCategories, subscribeToProducts, supabase } from '../supabase';
+import { getProducts, getCategories, subscribeToProducts, supabase, MALIAN_CITIES, resolveVendorCity } from '../supabase';
 import { ProductCard, ProductModal } from '../components';
 import { useAuth } from '../auth';
 
@@ -12,10 +12,12 @@ export default function Shop() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryParam = searchParams.get('q') || '';
   const catParam = searchParams.get('cat') || 'Tout';
+  const cityParam = searchParams.get('city') || 'Tout';
   const vendorParam = searchParams.get('vendor') || '';
 
   const [search, setSearch] = useState(queryParam);
   const [selectedCat, setSelectedCat] = useState(catParam);
+  const [selectedCity, setSelectedCity] = useState(cityParam);
   const [modalProduct, setModalProduct] = useState(null);
 
   const [products, setProducts] = useState([]);
@@ -26,7 +28,8 @@ export default function Shop() {
   useEffect(() => {
     if (queryParam !== search) setSearch(queryParam);
     if (catParam !== selectedCat) setSelectedCat(catParam);
-  }, [queryParam, catParam]);
+    if (cityParam !== selectedCity) setSelectedCity(cityParam);
+  }, [queryParam, catParam, cityParam]);
 
   useEffect(() => {
     let isMounted = true;
@@ -87,6 +90,17 @@ export default function Shop() {
     setSearchParams(newParams);
   };
 
+  const handleCityChange = (val) => {
+    setSelectedCity(val);
+    const newParams = new URLSearchParams(searchParams);
+    if (!val || val === 'Tout') {
+      newParams.delete('city');
+    } else {
+      newParams.set('city', val);
+    }
+    setSearchParams(newParams);
+  };
+
   const filteredProducts = useMemo(() => {
     return (products || []).filter((p) => {
       const pCatId = p.category_id || p.category?.id || '';
@@ -102,6 +116,18 @@ export default function Shop() {
 
       if (!matchesCat) return false;
 
+      if (selectedCity && selectedCity !== 'Tout') {
+        const vendorObj = Array.isArray(p.vendors) ? p.vendors[0] : (p.vendors || p.vendor);
+        const vCity = resolveVendorCity(vendorObj || p, '');
+        const vAddress = String(vendorObj?.address || p.address || '').toLowerCase();
+        if (
+          vCity.toLowerCase() !== selectedCity.toLowerCase() &&
+          !vAddress.includes(selectedCity.toLowerCase())
+        ) {
+          return false;
+        }
+      }
+
       // When filtering by vendor (store link), skip text search to avoid 0-result mismatch
       if (vendorParam) return true;
 
@@ -111,13 +137,13 @@ export default function Shop() {
       const title = (p.title || '') + ' ' + (p.title_fr || '') + ' ' + (p.title_en || '');
       const description = (p.description || '') + ' ' + (p.description_fr || '') + ' ' + (p.description_en || '');
       const category = pCatName + ' ' + pCatSlug;
-      const vendorName = (p.vendor?.store_name || '') + ' ' + (p.vendor?.business_name || '') + ' ' + (p.vendors?.store_name || '') + ' ' + (p.shop || '');
+      const vendorName = (p.vendor?.store_name || '') + ' ' + (p.vendor?.business_name || '') + ' ' + (p.vendors?.store_name || '') + ' ' + (p.vendors?.city || '') + ' ' + (p.shop || '');
 
       const fullSearchText = `${title} ${description} ${category} ${vendorName}`.toLowerCase();
 
       return fullSearchText.includes(q);
     });
-  }, [products, selectedCat, search, vendorParam]);
+  }, [products, selectedCat, selectedCity, search, vendorParam]);
 
   const selectedCatObj = (categories || []).find((c) => c.id === selectedCat || c.slug === selectedCat || c.name === selectedCat);
   const selectedCatLabel = selectedCatObj ? (selectedCatObj.name || (isFr ? selectedCatObj.name_fr : selectedCatObj.name_en) || selectedCatObj.slug) : (selectedCat !== 'Tout' ? selectedCat : '');
@@ -125,7 +151,7 @@ export default function Shop() {
   return (
     <main className="page">
       <section className="page-title">
-        <p className="eyebrow">DRIPX+ · {isFr ? 'CATALOGUE KAYES' : 'KAYES CATALOGUE'}</p>
+        <p className="eyebrow">DRIPX+ · {isFr ? 'CATALOGUE MALI' : 'MALI CATALOGUE'}</p>
         <h1>
           {isFr ? 'LA PIÈCE' : 'THE EXACT'}
           <br />
@@ -133,8 +159,8 @@ export default function Shop() {
         </h1>
         <p>
           {isFr
-            ? 'Explorez les créations masculines des ateliers et tailleurs vérifiés de Kayes.'
-            : 'Explore menswear pieces tailored by verified artisans and shops across Kayes.'}
+            ? 'Explorez les créations masculines des ateliers et tailleurs vérifiés partout au Mali.'
+            : 'Explore menswear pieces tailored by verified artisans and shops across Mali.'}
         </p>
       </section>
 
@@ -220,13 +246,30 @@ export default function Shop() {
           </div>
         )}
 
-        <p className="result-count" style={{ marginTop: '16px' }}>
-          {(filteredProducts || []).length}{' '}
-          {isFr
-            ? `pièce${(filteredProducts || []).length > 1 ? 's' : ''} disponible${(filteredProducts || []).length > 1 ? 's' : ''}`
-            : `item${(filteredProducts || []).length > 1 ? 's' : ''} available`}
-          {selectedCatLabel && ` · ${selectedCatLabel}`}
-        </p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginTop: '16px' }}>
+          <p className="result-count" style={{ margin: 0 }}>
+            {(filteredProducts || []).length}{' '}
+            {isFr
+              ? `pièce${(filteredProducts || []).length > 1 ? 's' : ''} disponible${(filteredProducts || []).length > 1 ? 's' : ''}`
+              : `item${(filteredProducts || []).length > 1 ? 's' : ''} available`}
+            {selectedCatLabel && ` · ${selectedCatLabel}`}
+            {selectedCity !== 'Tout' && ` · ${selectedCity}`}
+          </p>
+
+          <select
+            className="city-filter-select"
+            aria-label={isFr ? 'Filtrer par ville' : 'Filter by city'}
+            value={selectedCity}
+            onChange={(e) => handleCityChange(e.target.value)}
+          >
+            <option value="Tout">{isFr ? 'Toutes les villes (Mali)' : 'All cities (Mali)'}</option>
+            {MALIAN_CITIES.map((city) => (
+              <option key={city} value={city}>
+                {city}
+              </option>
+            ))}
+          </select>
+        </div>
 
         {loading ? (
           <div className="loading-state">
@@ -244,7 +287,7 @@ export default function Shop() {
             <ShoppingBag size={42} />
             <h3>{isFr ? 'Aucun article disponible' : 'No items available'}</h3>
             <p>
-              {search || selectedCat !== 'Tout'
+              {search || selectedCat !== 'Tout' || selectedCity !== 'Tout'
                 ? isFr
                   ? 'Aucune pièce ne correspond à vos filtres de recherche.'
                   : 'No items match your current search filters.'
@@ -252,12 +295,13 @@ export default function Shop() {
                 ? 'Aucun article n’a encore été publié dans le catalogue.'
                 : 'No items have been published in the catalogue yet.'}
             </p>
-            {(search || selectedCat !== 'Tout') && (
+            {(search || selectedCat !== 'Tout' || selectedCity !== 'Tout') && (
               <button
                 className="primary"
                 onClick={() => {
                   setSearch('');
                   setSelectedCat('Tout');
+                  setSelectedCity('Tout');
                   setSearchParams({});
                 }}
               >
