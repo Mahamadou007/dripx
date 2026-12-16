@@ -107,7 +107,7 @@ html .metric {
   border-color: rgba(12, 12, 11, 0.25);
 }
 
-/* Crisp Interactive Transitions */
+/* Crisp Interactive Transitions & Android WebView Touch Hygiene */
 html a,
 html button,
 html input,
@@ -115,10 +115,27 @@ html select,
 html textarea,
 html .product-card-modern,
 html .category-pill,
-html .store-carousel-card {
+html .store-carousel-card,
+html .bottom-tab,
+html .bottom-tab-center-action,
+html .mobile-header-icon-btn,
+html .mobile-lang-pill,
+html .desktop-nav > a {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
   transition-property: color, background-color, border-color, box-shadow, transform, opacity;
-  transition-duration: 180ms;
-  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+}
+
+@media (hover: none) {
+  .desktop-nav > a:hover,
+  .category-pill:hover,
+  .product-card-modern:hover,
+  .store-carousel-card:hover,
+  .account-nav-item:hover {
+    transform: none;
+  }
 }
 
 /* Custom Scrollbar */
@@ -572,6 +589,21 @@ html.dark .role-buyer {
 html.dark .role-vendor {
   background: #f3f2ee;
   color: #0c0c0b;
+}
+
+html.dark .account-nav-item {
+  background: #1c1c1a;
+  border-color: #2a2a27;
+  color: #f3f2ee;
+}
+
+html.dark .account-nav-item:hover {
+  background: #242421;
+  border-color: #3f3f3a;
+}
+
+html.dark .account-nav-item span {
+  color: #a8a69e;
 }
 
 html.dark .review-card {

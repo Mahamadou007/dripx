@@ -3,3 +3,8 @@
 
 .env
 .env.*
+
+
+# Capacitor / Android build artifacts
+android/app/build/
+android/.gradle/

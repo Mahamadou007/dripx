@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DripX+</string>
+    <string name="title_activity_main">DripX+</string>
+    <string name="package_name">com.dripxplus.app</string>
+    <string name="custom_url_scheme">com.dripxplus.app</string>
+</resources>
